@@ -29,7 +29,22 @@
     #splash img { width: 96px; height: 96px; border-radius: 22px; }
     #splash.off { opacity: 0; pointer-events: none; }
     #retry { display: none; background: #bfff00; color: #000; border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 15px; }
+    /* thanh bật thông báo */
+    #pushBar {
+      position: fixed; left: 10px; right: 10px; z-index: 3;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      display: none; align-items: center; gap: 10px;
+      background: #141414; color: #e9eedf; border: 1px solid #2c2c2c; border-radius: 14px;
+      padding: 10px 10px 10px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6);
+      font: 14px/1.35 -apple-system, system-ui, sans-serif;
+    }
+    #pushBar.on { display: flex; }
+    #pushBar .t { flex: 1; }
+    #pushBar button { border: 0; border-radius: 999px; font-weight: 700; font-size: 14px; padding: 9px 14px; cursor: pointer; }
+    #pushYes { background: #bfff00; color: #000; }
+    #pushNo { background: transparent; color: #9aa38a; padding: 9px 8px !important; }
   </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 <body>
   <div id="splash">
@@ -43,13 +58,19 @@
     src="https://script.google.com/macros/s/AKfycbwkGKNONbrYCwpX_T4-SNLY4Ri4jkMy6GMuq7iL1O_RWgpodTbv97vWqnxd0bcsshUy/exec"
     allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 
+  <div id="pushBar" role="dialog" aria-live="polite">
+    <span class="t" id="pushText">🔔 Bật thông báo để nhận nhắc nhập số, tin mới, ca mới…</span>
+    <button id="pushYes" type="button">Bật thông báo</button>
+    <button id="pushNo" type="button" aria-label="Để sau">✕</button>
+  </div>
+
   <script>
+    /* ---------- màn hình chờ ---------- */
     var splash = document.getElementById('splash');
     document.getElementById('app').addEventListener('load', function () {
       splash.classList.add('off');
       setTimeout(function () { splash.remove(); }, 400);
     });
-    // mạng chậm / mất mạng: cho nút thử lại
     setTimeout(function () {
       if (!document.body.contains(splash) || splash.classList.contains('off')) return;
       document.getElementById('msg').textContent = navigator.onLine ? 'Mạng hơi chậm, vẫn đang tải…' : 'Không có mạng. Kiểm tra kết nối rồi thử lại.';
@@ -58,6 +79,74 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
     }
+
+    /* ---------- thông báo đẩy (OneSignal) ---------- */
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    var osReady = false;
+    OneSignalDeferred.push(async function (OneSignal) {
+      await OneSignal.init({
+        appId: 'bd801e42-6ab0-40a3-bc89-7944c0ab2011',
+        safari_web_id: 'web.onesignal.auto.0e731bf1-0f8d-4c8c-8593-03e4c907000a',
+        serviceWorkerPath: '/airr-livestream/onesignal/OneSignalSDKWorker.js',
+        serviceWorkerParam: { scope: '/airr-livestream/onesignal/' },
+        notifyButton: { enable: false },
+        autoResubscribe: true
+      });
+      osReady = true;
+      OneSignal.Notifications.addEventListener('permissionChange', function () { updateBar(); });
+      var id = getId();
+      if (id) { try { await OneSignal.login(id); } catch (e) {} }
+      updateBar();
+    });
+
+    function getId() { try { return localStorage.getItem('airrPushId'); } catch (e) { return null; } }
+    function setId(v) { try { v ? localStorage.setItem('airrPushId', v) : localStorage.removeItem('airrPushId'); } catch (e) {} }
+    function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+    function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+    function snoozed() { try { return Date.now() - (+localStorage.getItem('airrPushLater') || 0) < 3 * 864e5; } catch (e) { return false; } }
+
+    var bar = document.getElementById('pushBar'), txt = document.getElementById('pushText'), yes = document.getElementById('pushYes');
+    function show(text, withBtn) { txt.textContent = text; yes.style.display = withBtn ? '' : 'none'; bar.classList.add('on'); }
+    function hide() { bar.classList.remove('on'); }
+
+    function updateBar() {
+      if (!getId() || snoozed()) return hide();               // chưa đăng nhập hoặc vừa bấm "để sau"
+      if (isIOS() && !standalone()) return show('📲 Muốn nhận thông báo trên iPhone: bấm Chia sẻ → Thêm vào Màn hình chính, rồi mở app AIRR Live.', false);
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) return hide();
+      if (Notification.permission === 'denied') return show('🔕 Thông báo đang bị chặn. Vào Cài đặt của điện thoại/trình duyệt để cho phép AIRR Live gửi thông báo.', false);
+      if (Notification.permission === 'granted') {
+        if (osReady) { try { if (!OneSignal.User.PushSubscription.optedIn) OneSignal.User.PushSubscription.optIn(); } catch (e) {} }
+        return hide();
+      }
+      show('🔔 Bật thông báo để nhận nhắc nhập số, tin mới, ca mới…', true);
+    }
+
+    yes.addEventListener('click', function () {
+      // phải gọi ngay trong lúc bấm (yêu cầu của iPhone)
+      if (osReady && window.OneSignal) OneSignal.Notifications.requestPermission().then(updateBar, updateBar);
+      else if ('Notification' in window) Notification.requestPermission().then(updateBar, updateBar);
+    });
+    document.getElementById('pushNo').addEventListener('click', function () {
+      try { localStorage.setItem('airrPushLater', String(Date.now())); } catch (e) {}
+      hide();
+    });
+
+    // web AIRR (trong khung) báo ai đang đăng nhập → gắn thiết bị này với người đó
+    var FROM = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/;
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!FROM.test(e.origin) || !d || !d.airr) return;
+      if (d.type === 'me' && d.pushId) {
+        var changed = getId() !== d.pushId;
+        setId(d.pushId);
+        if (changed) OneSignalDeferred.push(function (OneSignal) { return OneSignal.login(d.pushId); });
+        updateBar();
+      } else if (d.type === 'logout') {
+        setId(null);
+        OneSignalDeferred.push(function (OneSignal) { return OneSignal.logout(); });
+        hide();
+      }
+    });
   </script>
 </body>
 </html>

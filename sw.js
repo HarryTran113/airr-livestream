@@ -1,5 +1,5 @@
 // Service worker tối giản: lưu sẵn khung app + icon để mở nhanh, còn dữ liệu luôn lấy mới từ Google.
-const CACHE = 'airr-shell-v1';
+const CACHE = 'airr-shell-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
