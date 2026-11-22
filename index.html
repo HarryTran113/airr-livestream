@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AIRR Labs | Livestream Team</title>
+  <meta name="description" content="Ứng dụng nội bộ AIRR Labs | Livestream Team">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="AIRR Live">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+    #app {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      top: env(safe-area-inset-top, 0px);
+      width: 100%; height: calc(100% - env(safe-area-inset-top, 0px));
+      border: 0; background: #000;
+    }
+    #splash {
+      position: fixed; inset: 0; z-index: 2; background: #000; color: #9aa38a;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      font: 15px/1.4 -apple-system, system-ui, sans-serif; transition: opacity .3s;
+    }
+    #splash img { width: 96px; height: 96px; border-radius: 22px; }
+    #splash.off { opacity: 0; pointer-events: none; }
+    #retry { display: none; background: #bfff00; color: #000; border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div id="splash">
+    <img src="icon-192.png" alt="AIRR">
+    <div id="msg">Đang mở AIRR Livestream…</div>
+    <button id="retry" type="button" onclick="location.reload()">Thử lại</button>
+  </div>
+
+  <!-- Web app Google Apps Script (luôn là bản mới nhất mỗi khi Deploy) -->
+  <iframe id="app" title="AIRR Labs | Livestream Team"
+    src="https://script.google.com/macros/s/AKfycbwkGKNONbrYCwpX_T4-SNLY4Ri4jkMy6GMuq7iL1O_RWgpodTbv97vWqnxd0bcsshUy/exec"
+    allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+
+  <script>
+    var splash = document.getElementById('splash');
+    document.getElementById('app').addEventListener('load', function () {
+      splash.classList.add('off');
+      setTimeout(function () { splash.remove(); }, 400);
+    });
+    // mạng chậm / mất mạng: cho nút thử lại
+    setTimeout(function () {
+      if (!document.body.contains(splash) || splash.classList.contains('off')) return;
+      document.getElementById('msg').textContent = navigator.onLine ? 'Mạng hơi chậm, vẫn đang tải…' : 'Không có mạng. Kiểm tra kết nối rồi thử lại.';
+      document.getElementById('retry').style.display = 'inline-block';
+    }, 12000);
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+    }
+  </script>
+</body>
+</html>
