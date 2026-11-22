@@ -141,7 +141,14 @@
         setId(d.pushId);
         if (changed) OneSignalDeferred.push(function (OneSignal) { return OneSignal.login(d.pushId); });
         updateBar();
+      } else if (d.type === 'token') {
+        // ghi nhớ đăng nhập ngay trong app (iPhone có thể xoá dữ liệu của khung web)
+        try { d.token ? localStorage.setItem('airrToken', d.token) : localStorage.removeItem('airrToken'); } catch (err) {}
+      } else if (d.type === 'needToken') {
+        var t = null; try { t = localStorage.getItem('airrToken'); } catch (err) {}
+        if (t && e.source) e.source.postMessage({ airrApp: 1, type: 'token', token: t }, e.origin);
       } else if (d.type === 'logout') {
+        try { localStorage.removeItem('airrToken'); } catch (err) {}
         setId(null);
         OneSignalDeferred.push(function (OneSignal) { return OneSignal.logout(); });
         hide();
