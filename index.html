@@ -53,9 +53,9 @@
     <button id="retry" type="button" onclick="location.reload()">Thử lại</button>
   </div>
 
-  <!-- Web app Google Apps Script (luôn là bản mới nhất mỗi khi Deploy) -->
+  <!-- Web app AIRR trên Cloudflare (chuyển từ Apps Script ngày 17/12/2026) -->
   <iframe id="app" title="AIRR Labs | Livestream Team"
-    src="https://script.google.com/macros/s/AKfycbwkGKNONbrYCwpX_T4-SNLY4Ri4jkMy6GMuq7iL1O_RWgpodTbv97vWqnxd0bcsshUy/exec"
+    src="https://live.airrlabs.workers.dev/"
     allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 
   <div id="pushBar" role="dialog" aria-live="polite">
@@ -132,7 +132,7 @@
     });
 
     // web AIRR (trong khung) báo ai đang đăng nhập → gắn thiết bị này với người đó
-    var FROM = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/;
+    var FROM = /^https:\/\/(live\.airrlabs\.workers\.dev|([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com))$/;
     window.addEventListener('message', function (e) {
       var d = e.data;
       if (!FROM.test(e.origin) || !d || !d.airr) return;
